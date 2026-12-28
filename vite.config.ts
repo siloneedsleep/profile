@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -10,20 +12,15 @@ const GIF_BANNER_URL =
 function emitDiscordOgHtml(): Plugin {
   return {
     name: "emit-discord-og-html",
-    generateBundle(_options, bundle) {
-      const indexAsset = bundle["index.html"];
-      if (!indexAsset || indexAsset.type !== "asset" || typeof indexAsset.source !== "string") {
-        return;
-      }
-      const discordHtml = indexAsset.source
+    closeBundle() {
+      const distDir = path.resolve(process.cwd(), "dist");
+      const indexPath = path.join(distDir, "index.html");
+      if (!fs.existsSync(indexPath)) return;
+      const html = fs.readFileSync(indexPath, "utf8");
+      const discordHtml = html
         .replaceAll(STATIC_BANNER_URL, GIF_BANNER_URL)
         .replaceAll('content="image/jpeg"', 'content="image/gif"');
-
-      this.emitFile({
-        type: "asset",
-        fileName: "discord.html",
-        source: discordHtml,
-      });
+      fs.writeFileSync(path.join(distDir, "discord.html"), discordHtml, "utf8");
     },
   };
 }
