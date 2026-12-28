@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AmbientBackground } from "./components/AmbientBackground";
+import { ClickRippleFx } from "./components/ClickRippleFx";
 import { EntryTerminalGate } from "./components/EntryTerminalGate";
 import { ProfileCard } from "./components/ProfileCard";
 import { Toast } from "./components/Toast";
@@ -75,6 +76,7 @@ export default function App() {
       </main>
 
       <EntryTerminalGate onEnter={() => setEntered(true)} />
+      <ClickRippleFx />
       <Toast message={toast} />
     </>
   );

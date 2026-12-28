@@ -205,11 +205,14 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
   return (
     <article
       className={`relative flex w-full max-w-[460px] flex-col items-center text-center ${
-        entered ? "card-reveal" : "opacity-0"
+        entered ? "opacity-100" : "opacity-0"
       }`}
     >
       {/* Circular Avatar */}
-      <div className="relative">
+      <div
+        className={`relative ${entered ? "reveal-step" : ""}`}
+        style={{ animationDelay: "160ms" }}
+      >
         <img
           src={profileConfig.avatarUrl}
           alt={`${profileConfig.displayName} avatar`}
@@ -223,17 +226,28 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
       <h1
         aria-label="silo"
         onPointerEnter={() => entered && nameScramble.run("silo", 75)}
-        className="mt-5 cursor-default select-none text-[54px] italic leading-[0.92] tracking-[-0.01em] text-[#e0f2fe]"
-        style={{ fontFamily: "var(--font-serif)" }}
+        className={`mt-5 cursor-default select-none text-[54px] italic leading-[0.92] tracking-[-0.01em] text-[#e0f2fe] ${
+          entered ? "reveal-step" : ""
+        }`}
+        style={{ fontFamily: "var(--font-serif)", animationDelay: "240ms" }}
       >
         {nameScramble.display}
       </h1>
 
       {/* Thin 28px hairline divider */}
-      <div className="my-4 h-[1px] w-7 bg-slate-400/35" aria-hidden="true" />
+      <div
+        className={`my-4 h-[1px] w-7 bg-slate-400/35 ${entered ? "hairline-step" : ""}`}
+        style={{ animationDelay: "320ms" }}
+        aria-hidden="true"
+      />
 
       {/* Location + Clock + Cycling Scramble Status */}
-      <p className="m-0 flex flex-wrap items-baseline justify-center gap-1.5 font-mono text-[13px] text-[#e0f2fe]">
+      <p
+        className={`m-0 flex flex-wrap items-baseline justify-center gap-1.5 font-mono text-[13px] text-[#e0f2fe] ${
+          entered ? "reveal-step" : ""
+        }`}
+        style={{ animationDelay: "360ms" }}
+      >
         <span className="text-slate-400">
           vietnam <time className="tabular-nums">{clock || "--:--"}</time>
         </span>
@@ -251,7 +265,10 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
       {/* Subtle borderless simple-icons tech stack row */}
       <div
         aria-label="Tech stack"
-        className="mt-3.5 flex flex-wrap items-center justify-center gap-3 text-slate-500"
+        className={`mt-3.5 flex flex-wrap items-center justify-center gap-3 text-slate-500 ${
+          entered ? "reveal-step" : ""
+        }`}
+        style={{ animationDelay: "410ms" }}
       >
         {TECH_STACK.map((tech) => (
           <span
@@ -271,7 +288,10 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
       </div>
 
       {/* Live Discord Presence Widget (kept intact) */}
-      <div className="mt-5 w-full max-w-[360px] text-left">
+      <div
+        className={`mt-5 w-full max-w-[360px] text-left ${entered ? "reveal-step" : ""}`}
+        style={{ animationDelay: "460ms" }}
+      >
         <DiscordPresenceWidget
           data={lanyard.data}
           status={lanyard.status}
@@ -283,7 +303,10 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
       {/* Borderless Social Icons + zyo.lol ↗ link */}
       <nav
         aria-label="Social and quick links"
-        className="mt-4 flex flex-wrap items-center justify-center gap-3.5"
+        className={`mt-4 flex flex-wrap items-center justify-center gap-3.5 ${
+          entered ? "reveal-step" : ""
+        }`}
+        style={{ animationDelay: "520ms" }}
       >
         <div className="flex items-center gap-1.5">
           {socials.map((item) => {
@@ -342,7 +365,10 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
       </nav>
 
       {/* Borderless Minimal Audio Player */}
-      <div className="mt-4 flex w-full justify-center">
+      <div
+        className={`mt-4 flex w-full justify-center ${entered ? "reveal-step" : ""}`}
+        style={{ animationDelay: "580ms" }}
+      >
         <AudioPlayerBar entered={entered} />
       </div>
     </article>

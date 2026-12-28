@@ -168,6 +168,48 @@ body {
   animation: cardReveal 620ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+@keyframes hairlineDraw {
+  from {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+.reveal-step {
+  animation: cardReveal 600ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.hairline-step {
+  transform-origin: center;
+  animation: hairlineDraw 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+/* Pointer click pulse & 4-way sparks */
+.pointer-pulse {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border: 1px solid rgba(147, 197, 253, 0.6);
+  border-radius: 9999px;
+  box-shadow:
+    0 0 14px rgba(96, 165, 250, 0.35),
+    inset 0 0 8px rgba(96, 165, 250, 0.25);
+}
+
+.pointer-spark {
+  position: absolute;
+  width: 2px;
+  height: 9px;
+  margin: -4.5px 0 0 -1px;
+  border-radius: 2px;
+  background: linear-gradient(transparent, #e0f2fe);
+}
+
 body.is-tab-hidden *,
 body.is-tab-hidden *::before,
 body.is-tab-hidden *::after {
