@@ -42,6 +42,10 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
   const baseTitleRef = useRef<string>(document.title);
   const initialVol = readInitialVolume();
   const lastVolRef = useRef<number>(initialVol > 0 ? initialVol : profileConfig.audio.targetVolume);
+  const volumeRef = useRef<number>(initialVol);
+  const shouldAutoPlayRef = useRef<boolean>(false);
+  const hasStartedOnceRef = useRef<boolean>(false);
+  const consecutiveErrorsRef = useRef<number>(0);
 
   const [trackIndex, setTrackIndex] = useState<number>(() =>
     profileConfig.audio.shuffleOnLoad && tracks.length > 1
@@ -57,6 +61,7 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
   const currentTrack = tracks[trackIndex] ?? tracks[0];
 
   const persistVolume = (v: number) => {
+    volumeRef.current = v;
     try {
       window.localStorage.setItem(VOLUME_STORAGE_KEY, String(v));
     } catch {
@@ -125,6 +130,11 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     if (!audio) return;
     if (fadeRafRef.current) window.cancelAnimationFrame(fadeRafRef.current);
 
+    if (document.hidden) {
+      audio.volume = target;
+      return;
+    }
+
     const startVol = audio.volume;
     const startTime = performance.now();
 
@@ -151,56 +161,52 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       if (ctxRef.current?.state === "suspended") {
         ctxRef.current.resume().catch(() => {});
       }
-      if (withFade && !audio.muted && volume > 0) {
+      const targetVol = volumeRef.current;
+      audio.muted = targetVol === 0;
+      if (withFade && targetVol > 0 && !document.hidden) {
         audio.volume = 0;
       } else {
-        audio.volume = volume;
+        audio.volume = targetVol;
       }
       try {
         await audio.play();
-        if (withFade && !audio.muted && volume > 0) {
-          fadeVolumeTo(volume, profileConfig.audio.fadeDurationMs);
+        consecutiveErrorsRef.current = 0;
+        if (withFade && targetVol > 0 && !document.hidden) {
+          fadeVolumeTo(targetVol, profileConfig.audio.fadeDurationMs);
         }
       } catch {
         setIsPlaying(false);
       }
     },
-    [ensureAnalyser, fadeVolumeTo, volume],
+    [ensureAnalyser, fadeVolumeTo],
   );
 
   const togglePlay = useCallback(() => {
     const audio = audioRef.current;
     if (!audio) return;
     if (audio.paused) {
+      shouldAutoPlayRef.current = true;
       void playAudio(false);
     } else {
+      shouldAutoPlayRef.current = false;
       audio.pause();
     }
   }, [playAudio]);
 
-  const switchTrack = useCallback(
-    (nextIdx: number) => {
-      setTrackIndex(nextIdx);
-      setCurrentTime(0);
-      setDuration(0);
-      window.requestAnimationFrame(() => {
-        const audio = audioRef.current;
-        if (!audio) return;
-        audio.load();
-        void playAudio(false);
-      });
-    },
-    [playAudio],
-  );
-
   const nextTrack = useCallback(() => {
+    shouldAutoPlayRef.current = true;
     if (tracks.length <= 1) {
       const audio = audioRef.current;
-      if (audio) audio.currentTime = 0;
+      if (audio) {
+        audio.currentTime = 0;
+        void playAudio(false);
+      }
       return;
     }
-    switchTrack((trackIndex + 1) % tracks.length);
-  }, [switchTrack, trackIndex, tracks.length]);
+    setCurrentTime(0);
+    setDuration(0);
+    setTrackIndex((prev) => (prev + 1) % tracks.length);
+  }, [playAudio, tracks.length]);
 
   const previousTrack = useCallback(() => {
     const audio = audioRef.current;
@@ -209,12 +215,18 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       setCurrentTime(0);
       return;
     }
+    shouldAutoPlayRef.current = true;
     if (tracks.length <= 1) {
-      if (audio) audio.currentTime = 0;
+      if (audio) {
+        audio.currentTime = 0;
+        void playAudio(false);
+      }
       return;
     }
-    switchTrack((trackIndex - 1 + tracks.length) % tracks.length);
-  }, [switchTrack, trackIndex, tracks.length]);
+    setCurrentTime(0);
+    setDuration(0);
+    setTrackIndex((prev) => (prev - 1 + tracks.length) % tracks.length);
+  }, [playAudio, tracks.length]);
 
   const adjustVolume = useCallback((delta: number) => {
     const audio = audioRef.current;
@@ -223,7 +235,7 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       window.cancelAnimationFrame(fadeRafRef.current);
       fadeRafRef.current = 0;
     }
-    const next = Number(Math.max(0, Math.min(1, audio.volume + delta)).toFixed(2));
+    const next = Number(Math.max(0, Math.min(1, volumeRef.current + delta)).toFixed(2));
     audio.muted = next === 0;
     audio.volume = next;
     if (next > 0) lastVolRef.current = next;
@@ -238,8 +250,8 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       window.cancelAnimationFrame(fadeRafRef.current);
       fadeRafRef.current = 0;
     }
-    if (audio.volume > 0 && !audio.muted) {
-      lastVolRef.current = audio.volume;
+    if (volumeRef.current > 0 && !audio.muted) {
+      lastVolRef.current = volumeRef.current;
       audio.volume = 0;
       audio.muted = true;
       setVolume(0);
@@ -264,10 +276,40 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
 
   // Start playing with smooth volume fade-in once entered
   useEffect(() => {
-    if (!entered) return;
+    if (!entered || hasStartedOnceRef.current) return;
+    hasStartedOnceRef.current = true;
+    shouldAutoPlayRef.current = true;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.src = currentTrack.src;
+    audio.load();
     void playAudio(true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entered]);
+  }, [entered, currentTrack.src, playAudio]);
+
+  // Load and auto-play immediately whenever trackIndex changes (works even in background tabs)
+  useEffect(() => {
+    if (!hasStartedOnceRef.current) return;
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.src = currentTrack.src;
+    audio.load();
+    if (shouldAutoPlayRef.current) {
+      void playAudio(false);
+    }
+  }, [trackIndex, currentTrack.src, playAudio]);
+
+  // Auto-skip to next track if current track fails to load
+  const handleError = useCallback(() => {
+    if (!shouldAutoPlayRef.current || tracks.length <= 1) return;
+    consecutiveErrorsRef.current += 1;
+    if (consecutiveErrorsRef.current >= tracks.length) {
+      setIsPlaying(false);
+      return;
+    }
+    window.setTimeout(() => {
+      setTrackIndex((prev) => (prev + 1) % tracks.length);
+    }, 600);
+  }, [tracks.length]);
 
   // Sync document title & OS MediaSession metadata
   useEffect(() => {
@@ -284,8 +326,14 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
           artwork: [{ src: profileConfig.avatarUrl, sizes: "256x256", type: "image/png" }],
         });
         navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-        navigator.mediaSession.setActionHandler("play", () => void playAudio(false));
-        navigator.mediaSession.setActionHandler("pause", () => audioRef.current?.pause());
+        navigator.mediaSession.setActionHandler("play", () => {
+          shouldAutoPlayRef.current = true;
+          void playAudio(false);
+        });
+        navigator.mediaSession.setActionHandler("pause", () => {
+          shouldAutoPlayRef.current = false;
+          audioRef.current?.pause();
+        });
         navigator.mediaSession.setActionHandler("previoustrack", previousTrack);
         navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
       } catch {
@@ -356,11 +404,12 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     <div className="w-full max-w-[340px] select-none font-mono text-[11px] text-slate-400">
       <audio
         ref={audioRef}
-        src={currentTrack.src}
-        preload="none"
+        loop={false}
+        preload="metadata"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
         onEnded={nextTrack}
+        onError={handleError}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
       />
