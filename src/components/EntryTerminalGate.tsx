@@ -1,60 +1,50 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { profileConfig, type BootLine } from "../config/profile";
+import { EntryAsciiCanvas } from "./EntryAsciiCanvas";
 
 interface EntryTerminalGateProps {
   onEnter: () => void;
 }
 
-interface LineSchedule {
-  index: number;
-  startMs: number;
-  typeMs: number;
-}
+// Fast, crisp staggered reveal matching ~1.2s total boot cadence
+const LINE_DELAYS_MS = [120, 260, 420, 560, 700, 860, 1040];
+const PROMPT_DELAY_MS = 1220;
 
-// Fast, crisp sequential boot sequence (~1.2s total)
-const LINE_SCHEDULE: LineSchedule[] = [
-  { index: 0, startMs: 40, typeMs: 180 }, // $ connecting...
-  { index: 1, startMs: 280, typeMs: 0 }, // resolving silo.name.vn/silo ...
-  { index: 2, startMs: 430, typeMs: 0 }, // ✓ handshake ok
-  { index: 3, startMs: 560, typeMs: 0 }, // ✓ profile found
-  { index: 4, startMs: 690, typeMs: 0 }, // ✓ assets loaded
-  { index: 5, startMs: 800, typeMs: 200 }, // $ cat welcome.txt
-  { index: 6, startMs: 1050, typeMs: 130 }, // hi, i'm silo.
-];
-
-const PROMPT_READY_MS = 1220;
-
-function renderPrefix(line: BootLine) {
-  if (line.type === "cmd") {
-    return <span className="mr-2 select-none text-zinc-500">$</span>;
-  }
-  if (line.type === "ok") {
-    return <span className="mr-2 select-none text-[#22c55e]">✓</span>;
-  }
-  return null;
-}
-
-function getLineColorClass(line: BootLine): string {
+function renderLine(line: BootLine) {
   switch (line.type) {
     case "cmd":
-      return "text-zinc-300";
+      return (
+        <>
+          <span className="mr-1.5 font-normal text-[#22c55e]">$</span>
+          <span className="text-zinc-200">{line.text}</span>
+        </>
+      );
     case "muted":
-      return "text-zinc-500";
+      return <span className="text-slate-400/75">{line.text}</span>;
     case "ok":
-      return "text-zinc-300";
+      return (
+        <span className="text-[#22c55e]">
+          <span className="mr-1.5">✓</span>
+          {line.text}
+        </span>
+      );
     case "welcome":
-      return "font-medium text-white";
+      return (
+        <span
+          className="block pt-1 text-[26px] italic leading-[1.25] tracking-[-0.01em] text-[#e0f2fe]"
+          style={{ fontFamily: "var(--font-serif)" }}
+        >
+          {line.text}
+        </span>
+      );
   }
 }
 
 export function EntryTerminalGate({ onEnter }: EntryTerminalGateProps) {
   const [exiting, setExiting] = useState(false);
   const [unmounted, setUnmounted] = useState(false);
-  const [promptReady, setPromptReady] = useState(false);
-  const [visibleLines, setVisibleLines] = useState<string[]>(() =>
-    profileConfig.bootLines.map(() => ""),
-  );
   const triggeredRef = useRef(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
 
   const handleEnter = useCallback(() => {
     if (triggeredRef.current) return;
@@ -63,41 +53,12 @@ export function EntryTerminalGate({ onEnter }: EntryTerminalGateProps) {
     onEnter();
     window.setTimeout(() => {
       setUnmounted(true);
-    }, 520);
+    }, 680);
   }, [onEnter]);
 
-  // Boot typewriter timeline
+  // Focus enter button for keyboard accessibility
   useEffect(() => {
-    const start = performance.now();
-    let rafId = 0;
-
-    const tick = (now: number) => {
-      const elapsed = now - start;
-      const next = profileConfig.bootLines.map((line, i) => {
-        const sched = LINE_SCHEDULE[i];
-        if (!sched || elapsed < sched.startMs) return "";
-        if (sched.typeMs <= 0) return line.text;
-        const progress = Math.min(1, (elapsed - sched.startMs) / sched.typeMs);
-        const chars = Math.max(1, Math.round(progress * line.text.length));
-        return line.text.slice(0, chars);
-      });
-
-      setVisibleLines((prev) => {
-        for (let i = 0; i < next.length; i++) {
-          if (prev[i] !== next[i]) return next;
-        }
-        return prev;
-      });
-
-      if (elapsed >= PROMPT_READY_MS) {
-        setPromptReady(true);
-        return;
-      }
-      rafId = window.requestAnimationFrame(tick);
-    };
-
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    buttonRef.current?.focus({ preventScroll: true });
   }, []);
 
   // Any non-modifier key opens the gate
@@ -128,68 +89,79 @@ export function EntryTerminalGate({ onEnter }: EntryTerminalGateProps) {
       aria-modal="true"
       aria-label="Enter Silo's profile"
       onClick={handleEnter}
-      className={`fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-[#050507] px-4 transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-        exiting ? "pointer-events-none scale-[0.97] opacity-0 blur-[3px]" : "opacity-100"
+      className={`fixed inset-0 z-50 grid place-items-center overflow-hidden bg-[#050811] px-5 transition-opacity duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+        exiting ? "pointer-events-none opacity-0 delay-150" : "cursor-pointer opacity-100"
       }`}
     >
-      {/* Subtle deep-blue radial ambient behind terminal */}
+      {/* Subtle deep-blue nocturnal ambient aura */}
       <div
         className="pointer-events-none absolute inset-0"
         aria-hidden="true"
         style={{
           background:
-            "radial-gradient(circle at 50% 48%, rgba(30, 64, 175, 0.12), transparent 52%)",
+            "radial-gradient(ellipse 60% 55% at 44% 50%, rgba(29, 78, 216, 0.13), transparent 70%)",
         }}
       />
 
-      <div className="relative w-full max-w-[440px] overflow-hidden rounded-xl border border-white/[0.09] border-t-white/[0.15] bg-[#0a0b10]/95 shadow-[0_28px_90px_rgba(0,0,0,0.82)] backdrop-blur-md">
-        {/* Window header bar */}
-        <div className="flex items-center border-b border-white/[0.07] bg-white/[0.02] px-4 py-2.5">
-          <div className="flex items-center gap-1.5" aria-hidden="true">
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700/80 transition-colors" />
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700/60" />
-            <span className="h-2.5 w-2.5 rounded-full bg-zinc-700/45" />
-          </div>
-          <span className="mx-auto truncate pr-7 font-mono text-[11px] tracking-tight text-zinc-400">
-            {profileConfig.terminalTitle}
-          </span>
+      {/* Fine film grain */}
+      <div className="film-grain pointer-events-none absolute inset-0 opacity-[0.025]" aria-hidden="true" />
+
+      {/* Borderless 2-column editorial layout: ASCII Canvas + Bare Terminal Log */}
+      <div className="relative flex w-full max-w-[400px] flex-col items-center gap-5 text-left font-mono text-[13px] leading-[1.65] sm:max-w-[740px] sm:flex-row sm:items-center sm:justify-center sm:gap-[clamp(28px,5vw,60px)]">
+        {/* Procedural Deep-Blue ASCII Blossom Canvas */}
+        <div
+          className={`transition-all duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+            exiting ? "scale-[1.04] opacity-0" : "scale-100 opacity-100"
+          }`}
+        >
+          <EntryAsciiCanvas active={!unmounted && !exiting} />
         </div>
 
-        {/* Boot sequence body */}
-        <div className="space-y-1.5 px-5 py-5 font-mono text-[13px] leading-relaxed sm:text-[13.5px]">
-          {profileConfig.bootLines.map((line, index) => {
-            const text = visibleLines[index];
-            const isShown = text.length > 0;
-            const isWelcome = line.type === "welcome";
-            return (
-              <div
-                key={line.text}
-                className={`min-h-[1.4em] transition-opacity duration-150 ${
-                  isShown ? "opacity-100" : "opacity-0"
-                } ${isWelcome ? "pt-1.5 text-[15px]" : ""} ${getLineColorClass(line)}`}
-              >
-                {renderPrefix(line)}
-                <span>{text}</span>
-                {isWelcome && promptReady ? (
-                  <span
-                    className="terminal-cursor ml-1 inline-block h-[1.05em] w-[7px] translate-y-[2px] bg-blue-300/90"
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </div>
-            );
-          })}
-
-          {/* Enter prompt */}
+        {/* Bare terminal log + Instrument Serif greeting + caret enter button */}
+        <div className="flex w-full max-w-[300px] flex-col items-start sm:w-auto sm:max-w-[320px]">
           <div
-            className={`pt-4 text-center text-[11.5px] tracking-tight text-zinc-500 transition-opacity duration-300 ${
-              promptReady ? "opacity-100" : "opacity-0"
+            className={`w-full transition-all duration-400 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+              exiting ? "-translate-y-2 opacity-0" : "translate-y-0 opacity-100"
             }`}
           >
-            <span className="prompt-pulse">
-              [ click anywhere or press any key to enter ]
-            </span>
+            <p
+              className="entry-line-in mb-3.5 text-[11px] tracking-tight text-slate-400/65"
+              style={{ animationDelay: "40ms" }}
+            >
+              {profileConfig.terminalTitle}
+            </p>
+
+            {profileConfig.bootLines.map((line, idx) => (
+              <p
+                key={line.text}
+                className="entry-line-in m-0 truncate whitespace-nowrap"
+                style={{ animationDelay: `${LINE_DELAYS_MS[idx] ?? 1100}ms` }}
+              >
+                {renderLine(line)}
+              </p>
+            ))}
           </div>
+
+          <button
+            ref={buttonRef}
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              handleEnter();
+            }}
+            className={`entry-line-in group mt-2 inline-flex min-h-[44px] cursor-pointer items-center border-0 bg-transparent p-0 font-mono text-[13px] text-slate-400/80 transition-all duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] hover:text-[#e0f2fe] focus-visible:text-[#e0f2fe] focus-visible:outline-none active:scale-[0.97] ${
+              exiting ? "-translate-y-2 opacity-0 delay-75" : "translate-y-0 opacity-100"
+            }`}
+            style={{ animationDelay: `${PROMPT_DELAY_MS}ms` }}
+          >
+            <span className="transition-transform duration-150 group-hover:-translate-y-[1px]">
+              click anywhere to enter
+            </span>
+            <span
+              className="terminal-cursor ml-1 inline-block h-[1.1em] w-[0.55em] bg-[#93c5fd]/90"
+              aria-hidden="true"
+            />
+          </button>
         </div>
       </div>
     </div>
