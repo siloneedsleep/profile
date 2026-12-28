@@ -1,6 +1,6 @@
 # silo — ~/silo.name.vn
 
-Minimal dark terminal-gate personal profile card with deep-blue nocturnal glass aesthetics, live Discord presence via Lanyard, ambient audio player, and real-time equalizer. Pure static site ready for Cloudflare Pages.
+Minimal borderless editorial profile with a procedural deep-blue ASCII blossom entry gate, live Discord presence via Lanyard, `simple-icons` tech stack, and a 15-track Mr. Siro audio player with Web Audio equalizer. Built as a pure static Vite app for **Vercel**.
 
 ## Local Development
 
@@ -9,21 +9,20 @@ npm install
 npm run dev
 ```
 
-## Build for Cloudflare Pages
+## Deploy on Vercel
 
-- **Framework preset:** Vite (or None)
+- **Framework preset:** Vite
 - **Build command:** `npm run build`
-- **Build output directory:** `dist`
+- **Output directory:** `dist`
+- **Dynamic OG Banner (Vercel Edge Routing):** `vercel.json` rewrites requests from `Discordbot` to `/discord.html` (animated GIF banner), while Messenger, Facebook, Zalo, X, and Telegram receive `/index.html` (static JPEG banner) with zero serverless invocations.
 
 ## Customization
 
-- **Profile, links, terminal lines & background media:** edit [`src/config/profile.ts`](src/config/profile.ts).
-  - Set `backgroundMediaUrl` to a looping `.mp4`, `.webm`, or `.gif` path/URL if you want an ambient video backdrop.
-- **Audio track:** replace `public/music.mp3` with your own MP3 file, then update `audio.title` and `audio.artist` in `src/config/profile.ts`.
+- **Profile, links, playlist & optional background media:** edit [`src/config/profile.ts`](src/config/profile.ts).
+- **Audio tracks:** add or replace `.mp3` files in `public/music/` and update `audio.tracks` in `src/config/profile.ts`.
 - **Avatar:** replace `public/avatar.png`.
-- **Live Discord Presence (Lanyard):** join [discord.gg/lanyard](https://discord.gg/lanyard) with account ID `914831312295165982` so `api.lanyard.rest` can track live online status, Spotify playback, and VS Code / game activities. Until then, the widget displays a clean offline fallback.
 
 ## Shortcuts
 
-- On entry screen: click anywhere or press any key to enter.
-- Inside profile: `Space` plays/pauses audio, `M` toggles mute.
+- Entry screen: click anywhere or press any key to enter.
+- Inside profile: `Space` play/pause, `←` / `→` previous/next track, `M` mute/unmute.
