@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Code2, ExternalLink, Gamepad2, Radio } from "lucide-react";
+import { Code2, ExternalLink, Gamepad2 } from "lucide-react";
+import { siDiscord, siSpotify } from "simple-icons";
 import { profileConfig } from "../config/profile";
 import type { DiscordStatus, LanyardActivity, LanyardData } from "../hooks/useLanyard";
+import { SimpleIcon } from "./SimpleIcon";
 
 interface DiscordPresenceWidgetProps {
   data: LanyardData | null;
@@ -122,7 +124,7 @@ export function DiscordPresenceWidget({
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              <SimpleIcon icon={siSpotify} className="h-3 w-3 shrink-0 text-emerald-400" />
               Listening to Spotify
             </div>
             <div className="truncate text-[13px] font-medium text-white">{spotify.song}</div>
@@ -242,7 +244,7 @@ export function DiscordPresenceWidget({
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <div className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-zinc-900/70 text-zinc-400 transition-colors group-hover:text-blue-300">
-          <Radio className="h-4 w-4" strokeWidth={1.5} />
+          <SimpleIcon icon={siDiscord} className="h-4 w-4" />
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 font-mono text-[11px] text-zinc-300">
