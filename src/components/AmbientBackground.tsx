@@ -6,69 +6,94 @@ function isVideoUrl(url: string): boolean {
 }
 
 export function AmbientBackground() {
-  const glowRef = useRef<HTMLDivElement>(null);
+  const lensRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
   const mediaUrl = profileConfig.backgroundMediaUrl.trim();
 
+  // Smooth cursor-following radial-masked 10x14 dot grid (snapped to world grid)
   useEffect(() => {
-    const glow = glowRef.current;
-    if (!glow || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-      return;
-    }
+    const lens = lensRef.current;
+    const grid = gridRef.current;
+    if (!lens || !grid) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
 
     let rafId = 0;
-    let currentX = window.innerWidth / 2;
-    let currentY = window.innerHeight / 2;
-    let targetX = currentX;
-    let targetY = currentY;
-    let active = false;
+    let x = window.innerWidth * 0.25;
+    let y = window.innerHeight * 0.25;
+    let targetX = x;
+    let targetY = y;
+    let lastTime: number | undefined;
+    let isOn = false;
 
-    const tick = () => {
-      const dx = targetX - currentX;
-      const dy = targetY - currentY;
-      currentX += dx * 0.1;
-      currentY += dy * 0.1;
-      glow.style.transform = `translate3d(${currentX - 240}px, ${currentY - 240}px, 0)`;
+    const cellOffset = (pos: number, size: number) => (((pos - 160) % size) + size) % size;
 
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-        rafId = window.requestAnimationFrame(tick);
-      } else {
+    const tick = (now: number) => {
+      if (document.hidden) {
         rafId = 0;
+        lastTime = undefined;
+        return;
       }
+      const dt =
+        lastTime !== undefined
+          ? Math.min(Math.max((now - lastTime) / 16.667, 0.25), 3)
+          : 1;
+      lastTime = now;
+      const ease = 1 - Math.pow(0.82, dt);
+      x += (targetX - x) * ease;
+      y += (targetY - y) * ease;
+
+      const settled = Math.abs(targetX - x) < 0.5 && Math.abs(targetY - y) < 0.5;
+      if (settled) {
+        x = targetX;
+        y = targetY;
+        lastTime = undefined;
+      }
+
+      lens.style.transform = `translate3d(${x - 160}px, ${y - 160}px, 0)`;
+      grid.style.transform = `translate3d(${-cellOffset(x, 10)}px, ${-cellOffset(y, 14)}px, 0)`;
+      rafId = settled ? 0 : window.requestAnimationFrame(tick);
     };
 
     const onPointerMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
       targetX = e.clientX;
       targetY = e.clientY;
-      if (!active) {
-        active = true;
-        currentX = targetX;
-        currentY = targetY;
-        glow.style.opacity = "1";
+      if (!isOn) {
+        isOn = true;
+        x = targetX;
+        y = targetY;
+        lens.style.opacity = "0.65";
       }
       if (!rafId) {
         rafId = window.requestAnimationFrame(tick);
       }
     };
 
-    const onMouseLeave = () => {
-      active = false;
-      glow.style.opacity = "0";
+    const onMouseOut = (e: MouseEvent) => {
+      if (!e.relatedTarget) {
+        isOn = false;
+        lens.style.opacity = "0";
+      }
     };
 
+    // Show subtle default ambient dot lens near top-left until pointer moves
+    lens.style.transform = `translate3d(${x - 160}px, ${y - 160}px, 0)`;
+    grid.style.transform = `translate3d(${-cellOffset(x, 10)}px, ${-cellOffset(y, 14)}px, 0)`;
+    lens.style.opacity = "0.42";
+
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("mouseleave", onMouseLeave);
+    document.addEventListener("mouseout", onMouseOut);
 
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("mouseleave", onMouseLeave);
+      document.removeEventListener("mouseout", onMouseOut);
     };
   }, []);
 
   return (
     <div
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#07070A]"
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-[#050811]"
       aria-hidden="true"
     >
       {/* Optional ambient looping background video / GIF */}
@@ -80,57 +105,48 @@ export function AmbientBackground() {
             muted
             loop
             playsInline
-            className="absolute inset-0 h-full w-full object-cover opacity-25"
+            className="absolute inset-0 h-full w-full object-cover opacity-20"
           />
         ) : (
           <img
             src={mediaUrl}
             alt=""
-            className="absolute inset-0 h-full w-full object-cover opacity-25"
+            className="absolute inset-0 h-full w-full object-cover opacity-20"
           />
         )
       ) : null}
 
-      {/* Deep-blue nocturnal radial glows */}
+      {/* Subtle abyssal deep-blue nocturnal ambient glow */}
       <div
-        className="glow-drift-a absolute -top-40 left-1/2 h-[540px] w-[760px] -translate-x-1/2 rounded-full blur-[120px]"
+        className="glow-drift-a absolute -top-44 left-1/2 h-[520px] w-[720px] -translate-x-1/2 rounded-full blur-[130px]"
         style={{
           background:
-            "radial-gradient(closest-side, rgba(29, 78, 216, 0.16), rgba(30, 58, 138, 0.06) 58%, transparent 100%)",
-        }}
-      />
-      <div
-        className="glow-drift-b absolute -bottom-48 -right-24 h-[480px] w-[600px] rounded-full blur-[120px]"
-        style={{
-          background:
-            "radial-gradient(closest-side, rgba(14, 116, 144, 0.11), rgba(15, 23, 42, 0.04) 60%, transparent 100%)",
+            "radial-gradient(closest-side, rgba(29, 78, 216, 0.12), rgba(15, 23, 42, 0.04) 60%, transparent 100%)",
         }}
       />
 
-      {/* Subtle dot grid with radial vignette mask */}
-      <div className="ambient-grid absolute inset-0 opacity-70" />
-
-      {/* Desktop cursor-following deep-blue spotlight */}
+      {/* Cursor-following radial-masked 10x14 dot grid */}
       <div
-        ref={glowRef}
-        className="absolute left-0 top-0 h-[480px] w-[480px] rounded-full opacity-0 transition-opacity duration-500 will-change-transform"
+        ref={lensRef}
+        className="absolute left-0 top-0 h-[320px] w-[320px] overflow-hidden opacity-0 transition-opacity duration-400 will-change-transform"
         style={{
-          background:
-            "radial-gradient(closest-side, rgba(59, 130, 246, 0.11), rgba(30, 64, 175, 0.03) 55%, transparent 100%)",
+          maskImage: "radial-gradient(closest-side, #000 10%, transparent 100%)",
+          WebkitMaskImage: "radial-gradient(closest-side, #000 10%, transparent 100%)",
         }}
-      />
+      >
+        <div
+          ref={gridRef}
+          className="h-[334px] w-[330px] will-change-transform"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle, rgba(147, 197, 253, 0.5) 1px, transparent 1.5px)",
+            backgroundSize: "10px 14px",
+          }}
+        />
+      </div>
 
-      {/* Fine film-grain noise overlay */}
-      <div className="film-grain absolute inset-0 opacity-[0.035]" />
-
-      {/* Subtle bottom/edge vignette */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background:
-            "radial-gradient(ellipse 80% 75% at 50% 50%, transparent 45%, rgba(5, 5, 7, 0.65) 100%)",
-        }}
-      />
+      {/* Fine film grain */}
+      <div className="film-grain absolute inset-0 opacity-[0.025]" />
     </div>
   );
 }
