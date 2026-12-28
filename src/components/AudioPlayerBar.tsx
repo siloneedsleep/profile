@@ -14,21 +14,55 @@ function formatTime(seconds: number): string {
 
 const BAR_HEIGHTS = ["6px", "8px", "4px", "8px", "6px"];
 const BAR_FALLBACK_DELAYS = ["0ms", "140ms", "280ms", "90ms", "210ms"];
+const VOLUME_STORAGE_KEY = "silo_audio_volume";
+
+function readInitialVolume(): number {
+  try {
+    const saved = window.localStorage.getItem(VOLUME_STORAGE_KEY);
+    if (saved !== null) {
+      const parsed = parseFloat(saved);
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(1, parsed));
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return profileConfig.audio.targetVolume;
+}
 
 export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
+  const tracks = profileConfig.audio.tracks;
   const audioRef = useRef<HTMLAudioElement>(null);
   const barRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const ctxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const eqRafRef = useRef<number>(0);
   const fadeRafRef = useRef<number>(0);
-  const lastVolRef = useRef<number>(profileConfig.audio.targetVolume);
+  const baseTitleRef = useRef<string>(document.title);
+  const initialVol = readInitialVolume();
+  const lastVolRef = useRef<number>(initialVol > 0 ? initialVol : profileConfig.audio.targetVolume);
 
+  const [trackIndex, setTrackIndex] = useState<number>(() =>
+    profileConfig.audio.shuffleOnLoad && tracks.length > 1
+      ? Math.floor(Math.random() * tracks.length)
+      : 0,
+  );
   const [isPlaying, setIsPlaying] = useState(false);
-  const [volume, setVolume] = useState<number>(profileConfig.audio.targetVolume);
+  const [volume, setVolume] = useState<number>(initialVol);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [hasAnalyser, setHasAnalyser] = useState(false);
+
+  const currentTrack = tracks[trackIndex] ?? tracks[0];
+
+  const persistVolume = (v: number) => {
+    try {
+      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(v));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const ensureAnalyser = useCallback(() => {
     const audio = audioRef.current;
@@ -117,19 +151,21 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       if (ctxRef.current?.state === "suspended") {
         ctxRef.current.resume().catch(() => {});
       }
-      if (withFade && !audio.muted) {
+      if (withFade && !audio.muted && volume > 0) {
         audio.volume = 0;
+      } else {
+        audio.volume = volume;
       }
       try {
         await audio.play();
-        if (withFade && !audio.muted) {
-          fadeVolumeTo(lastVolRef.current, profileConfig.audio.fadeDurationMs);
+        if (withFade && !audio.muted && volume > 0) {
+          fadeVolumeTo(volume, profileConfig.audio.fadeDurationMs);
         }
       } catch {
         setIsPlaying(false);
       }
     },
-    [ensureAnalyser, fadeVolumeTo],
+    [ensureAnalyser, fadeVolumeTo, volume],
   );
 
   const togglePlay = useCallback(() => {
@@ -142,12 +178,43 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     }
   }, [playAudio]);
 
-  const restartTrack = useCallback(() => {
+  const switchTrack = useCallback(
+    (nextIdx: number) => {
+      setTrackIndex(nextIdx);
+      setCurrentTime(0);
+      setDuration(0);
+      window.requestAnimationFrame(() => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        audio.load();
+        void playAudio(false);
+      });
+    },
+    [playAudio],
+  );
+
+  const nextTrack = useCallback(() => {
+    if (tracks.length <= 1) {
+      const audio = audioRef.current;
+      if (audio) audio.currentTime = 0;
+      return;
+    }
+    switchTrack((trackIndex + 1) % tracks.length);
+  }, [switchTrack, trackIndex, tracks.length]);
+
+  const previousTrack = useCallback(() => {
     const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = 0;
-    setCurrentTime(0);
-  }, []);
+    if (audio && audio.currentTime > 3) {
+      audio.currentTime = 0;
+      setCurrentTime(0);
+      return;
+    }
+    if (tracks.length <= 1) {
+      if (audio) audio.currentTime = 0;
+      return;
+    }
+    switchTrack((trackIndex - 1 + tracks.length) % tracks.length);
+  }, [switchTrack, trackIndex, tracks.length]);
 
   const adjustVolume = useCallback((delta: number) => {
     const audio = audioRef.current;
@@ -161,6 +228,7 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     audio.volume = next;
     if (next > 0) lastVolRef.current = next;
     setVolume(next);
+    persistVolume(next);
   }, []);
 
   const toggleMute = useCallback(() => {
@@ -175,11 +243,13 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       audio.volume = 0;
       audio.muted = true;
       setVolume(0);
+      persistVolume(0);
     } else {
       const restored = lastVolRef.current || profileConfig.audio.targetVolume;
       audio.muted = false;
       audio.volume = restored;
       setVolume(restored);
+      persistVolume(restored);
     }
   }, []);
 
@@ -192,11 +262,39 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     setCurrentTime(audio.currentTime);
   };
 
+  // Start playing with smooth volume fade-in once entered
   useEffect(() => {
     if (!entered) return;
     void playAudio(true);
-  }, [entered, playAudio]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entered]);
 
+  // Sync document title & OS MediaSession metadata
+  useEffect(() => {
+    document.title = isPlaying
+      ? `▶ ${currentTrack.title} — ${currentTrack.artist}`
+      : baseTitleRef.current;
+
+    if ("mediaSession" in navigator) {
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: currentTrack.title,
+          artist: currentTrack.artist,
+          album: "silo.name.vn",
+          artwork: [{ src: profileConfig.avatarUrl, sizes: "256x256", type: "image/png" }],
+        });
+        navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+        navigator.mediaSession.setActionHandler("play", () => void playAudio(false));
+        navigator.mediaSession.setActionHandler("pause", () => audioRef.current?.pause());
+        navigator.mediaSession.setActionHandler("previoustrack", previousTrack);
+        navigator.mediaSession.setActionHandler("nexttrack", nextTrack);
+      } catch {
+        // Ignore MediaSession errors on unsupported browsers
+      }
+    }
+  }, [currentTrack, isPlaying, nextTrack, playAudio, previousTrack]);
+
+  // Wire equalizer loop to playback & tab visibility
   useEffect(() => {
     if (isPlaying && hasAnalyser && !document.hidden) {
       startEqLoop();
@@ -217,6 +315,7 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     };
   }, [isPlaying, hasAnalyser, startEqLoop, stopEqLoop]);
 
+  // Keyboard shortcuts once entered
   useEffect(() => {
     if (!entered) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -226,6 +325,12 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
       if (e.key === " ") {
         e.preventDefault();
         togglePlay();
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        nextTrack();
+      } else if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        previousTrack();
       } else if (e.key.toLowerCase() === "m") {
         e.preventDefault();
         toggleMute();
@@ -233,7 +338,7 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [entered, togglePlay, toggleMute]);
+  }, [entered, nextTrack, previousTrack, toggleMute, togglePlay]);
 
   useEffect(() => {
     return () => {
@@ -248,28 +353,32 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
   const volPct = Math.round(volume * 100);
 
   return (
-    <div className="w-full max-w-[320px] select-none font-mono text-[11px] text-slate-400">
+    <div className="w-full max-w-[340px] select-none font-mono text-[11px] text-slate-400">
       <audio
         ref={audioRef}
-        src={profileConfig.audio.src}
-        loop
-        preload="auto"
+        src={currentTrack.src}
+        preload="none"
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
+        onEnded={nextTrack}
         onLoadedMetadata={(e) => setDuration(e.currentTarget.duration)}
         onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
       />
 
-      {/* Row 1: tiny avatar/cover + title + artist + 5-bar equalizer */}
+      {/* Row 1: tiny cover + title + artist + 5-bar equalizer */}
       <div className="flex items-center justify-center gap-2">
         <img
           src={profileConfig.avatarUrl}
           alt=""
           className="h-[18px] w-[18px] shrink-0 rounded-[3px] object-cover opacity-90"
         />
-        <span className="truncate text-[#e0f2fe]">{profileConfig.audio.title}</span>
-        <span className="truncate text-slate-400/80">{profileConfig.audio.artist}</span>
-        <div className="flex h-2 items-center gap-[2px]" aria-hidden="true">
+        <span className="max-w-[175px] truncate text-[#e0f2fe]" title={currentTrack.title}>
+          {currentTrack.title}
+        </span>
+        <span className="max-w-[90px] truncate text-slate-400/80" title={currentTrack.artist}>
+          {currentTrack.artist}
+        </span>
+        <div className="flex h-2 shrink-0 items-center gap-[2px]" aria-hidden="true">
           {[0, 1, 2, 3, 4].map((i) => (
             <span
               key={i}
@@ -319,8 +428,8 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
         <div className="flex items-center">
           <button
             type="button"
-            onClick={restartTrack}
-            aria-label="Restart track"
+            onClick={previousTrack}
+            aria-label="Previous track"
             className="grid h-8 min-w-[26px] cursor-pointer place-items-center bg-transparent text-slate-400 transition-colors hover:text-[#e0f2fe] active:scale-95"
           >
             ‹
@@ -335,8 +444,8 @@ export function AudioPlayerBar({ entered }: AudioPlayerBarProps) {
           </button>
           <button
             type="button"
-            onClick={restartTrack}
-            aria-label="Replay track"
+            onClick={nextTrack}
+            aria-label="Next track"
             className="grid h-8 min-w-[26px] cursor-pointer place-items-center bg-transparent text-slate-400 transition-colors hover:text-[#e0f2fe] active:scale-95"
           >
             ›
