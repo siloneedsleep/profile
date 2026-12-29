@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Globe, Mail } from "lucide-react";
+import { Globe, Heart, Mail } from "lucide-react";
 import {
   siCloudflare,
   siDiscord,
@@ -121,6 +121,7 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
   const nameScramble = useScramble("silo");
   const statusScramble = useScramble(STATUS_PHRASES[0]);
   const bioLinkScramble = useScramble("zyo.lol ↗");
+  const coupleScramble = useScramble("yui ↗");
 
   // Live Vietnam HH:MM clock synced to minute boundary
   useEffect(() => {
@@ -361,6 +362,18 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
           className="py-2 font-mono text-[11.5px] text-slate-400 transition-colors duration-150 hover:text-[#e0f2fe] active:scale-95"
         >
           {bioLinkScramble.display}
+        </a>
+
+        <a
+          href="https://yui.siloneedsleep.xyz/"
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="yui.siloneedsleep.xyz"
+          onPointerEnter={() => entered && coupleScramble.run("yui ↗", 40)}
+          className="inline-flex items-center gap-1 py-2 font-mono text-[11.5px] text-[#d4a5a6] transition-colors duration-150 hover:text-[#f5e6e6] active:scale-95"
+        >
+          <Heart className="h-3 w-3 text-[#9F7374]" strokeWidth={1.75} />
+          <span>{coupleScramble.display}</span>
         </a>
       </nav>
 
