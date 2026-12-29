@@ -39,12 +39,7 @@ const STATUS_RING: Record<DiscordStatus, string> = {
   offline: "ring-blue-300/20",
 };
 
-const STATUS_PHRASES = [
-  "building things",
-  "exploring cyberspace",
-  "crafting interfaces",
-  "ai & bot builder",
-];
+const STATUS_PHRASES = profileConfig.statusPhrases;
 
 const GLYPHS = "_/\\{}[]<>01X+*#%";
 
@@ -118,10 +113,10 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
   const [clock, setClock] = useState("");
   const lanyard = useLanyard(profileConfig.discordUserId);
 
-  const nameScramble = useScramble("silo");
+  const nameScramble = useScramble(profileConfig.displayName);
   const statusScramble = useScramble(STATUS_PHRASES[0]);
   const bioLinkScramble = useScramble("zyo.lol ↗");
-  const coupleScramble = useScramble("yui ↗");
+  const coupleScramble = useScramble(profileConfig.coupleLink.label);
 
   // Live Vietnam HH:MM clock synced to minute boundary
   useEffect(() => {
@@ -143,7 +138,7 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
   // Scramble display name on enter
   useEffect(() => {
     if (!entered) return;
-    const t = window.setTimeout(() => nameScramble.run("silo", 75), 260);
+    const t = window.setTimeout(() => nameScramble.run(profileConfig.displayName, 75), 260);
     return () => window.clearTimeout(t);
   }, [entered, nameScramble.run]);
 
@@ -225,8 +220,8 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
 
       {/* Instrument Serif Italic Display Name */}
       <h1
-        aria-label="silo"
-        onPointerEnter={() => entered && nameScramble.run("silo", 75)}
+        aria-label={profileConfig.displayName}
+        onPointerEnter={() => entered && nameScramble.run(profileConfig.displayName, 75)}
         className={`mt-5 cursor-default select-none text-[54px] italic leading-[0.92] tracking-[-0.01em] text-[#e0f2fe] ${
           entered ? "reveal-step" : ""
         }`}
@@ -250,7 +245,7 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
         style={{ animationDelay: "360ms" }}
       >
         <span className="text-slate-400">
-          vietnam <time className="tabular-nums">{clock || "--:--"}</time>
+          {profileConfig.location} <time className="tabular-nums">{clock || "--:--"}</time>
         </span>
         <span className="text-slate-500" aria-hidden="true">
           ·
@@ -364,17 +359,19 @@ export function ProfileCard({ entered, onCopyEmail }: ProfileCardProps) {
           {bioLinkScramble.display}
         </a>
 
-        <a
-          href="https://yui.siloneedsleep.xyz/"
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="yui.siloneedsleep.xyz"
-          onPointerEnter={() => entered && coupleScramble.run("yui ↗", 40)}
-          className="inline-flex items-center gap-1 py-2 font-mono text-[11.5px] text-[#d4a5a6] transition-colors duration-150 hover:text-[#f5e6e6] active:scale-95"
-        >
-          <Heart className="h-3 w-3 text-[#9F7374]" strokeWidth={1.75} />
-          <span>{coupleScramble.display}</span>
-        </a>
+        {profileConfig.coupleLink.href ? (
+          <a
+            href={profileConfig.coupleLink.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={profileConfig.coupleLink.label}
+            onPointerEnter={() => entered && coupleScramble.run(profileConfig.coupleLink.label, 40)}
+            className="inline-flex items-center gap-1 py-2 font-mono text-[11.5px] text-[#d4a5a6] transition-colors duration-150 hover:text-[#f5e6e6] active:scale-95"
+          >
+            <Heart className="h-3 w-3 text-[#9F7374]" strokeWidth={1.75} />
+            <span>{coupleScramble.display}</span>
+          </a>
+        ) : null}
       </nav>
 
       {/* Borderless Minimal Audio Player */}

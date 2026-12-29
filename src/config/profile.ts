@@ -1,3 +1,5 @@
+import bio from "./bio.json";
+
 export type BootLine =
   | { type: "cmd"; text: string }
   | { type: "muted"; text: string }
@@ -11,7 +13,7 @@ export interface AudioTrack {
 }
 
 export const profileConfig = {
-  terminalTitle: "silo — ~/silo.name.vn",
+  terminalTitle: bio.terminalTitle,
   bootLines: [
     { type: "cmd", text: "connecting..." },
     { type: "muted", text: "resolving silo.name.vn/silo ..." },
@@ -19,21 +21,19 @@ export const profileConfig = {
     { type: "ok", text: "profile found" },
     { type: "ok", text: "assets loaded" },
     { type: "cmd", text: "cat welcome.txt" },
-    { type: "welcome", text: "hi, i'm silo." },
+    { type: "welcome", text: bio.welcomeText },
   ] satisfies BootLine[],
-  displayName: "Silo",
-  handle: "@siloneedsleep",
+  displayName: bio.displayName,
+  handle: bio.handle,
   bio: "Full-Stack Developer • AI & Bot Builder",
-  location: "Vietnam",
-  timezone: "Asia/Ho_Chi_Minh",
+  location: bio.location,
+  timezone: bio.timezone,
   utcLabel: "UTC+7",
-  discordUserId: "914831312295165982",
-  avatarUrl: "/avatar.png",
-  /**
-   * Optional ambient looping background media URL (supports .mp4, .webm, .gif, .webp, .jpg).
-   * Leave empty to use the default deep-blue particle/grid + radial glow backdrop.
-   */
-  backgroundMediaUrl: "",
+  discordUserId: bio.discordUserId,
+  avatarUrl: bio.avatarUrl,
+  backgroundMediaUrl: bio.backgroundMediaUrl,
+  statusPhrases: bio.statusPhrases.length > 0 ? bio.statusPhrases : ["building things"],
+  coupleLink: bio.coupleLink,
   audio: {
     targetVolume: 0.35,
     fadeDurationMs: 1400,
@@ -116,12 +116,5 @@ export const profileConfig = {
       },
     ] satisfies AudioTrack[],
   },
-  socials: {
-    github: "https://github.com/siloneedsleep",
-    discord: "https://discord.com/users/914831312295165982",
-    portfolio: "https://www.siloneedsleep.xyz/",
-    bio: "https://zyo.lol/siloneedsleep",
-    facebook: "https://facebook.com/siloneedsleep",
-    email: "contact@siloneedsleep.xyz",
-  },
+  socials: bio.socials,
 } as const;

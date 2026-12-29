@@ -1,0 +1,29 @@
+{
+  "terminalTitle": "silo — ~/silo.name.vn",
+  "welcomeText": "hi, i'm silo.",
+  "displayName": "silo",
+  "handle": "@siloneedsleep",
+  "location": "vietnam",
+  "timezone": "Asia/Ho_Chi_Minh",
+  "discordUserId": "914831312295165982",
+  "avatarUrl": "/avatar.png",
+  "backgroundMediaUrl": "",
+  "statusPhrases": [
+    "building things",
+    "exploring cyberspace",
+    "crafting interfaces",
+    "ai & bot builder"
+  ],
+  "coupleLink": {
+    "label": "yui ↗",
+    "href": "https://yui.siloneedsleep.xyz/"
+  },
+  "socials": {
+    "github": "https://github.com/siloneedsleep",
+    "discord": "https://discord.com/users/914831312295165982",
+    "portfolio": "https://www.siloneedsleep.xyz/",
+    "bio": "https://zyo.lol/siloneedsleep",
+    "facebook": "https://facebook.com/siloneedsleep",
+    "email": "contact@siloneedsleep.xyz"
+  }
+}
